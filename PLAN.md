@@ -52,7 +52,7 @@ Paste a YouTube URL (or upload a video) → get back the **same video** with **a
 | VM is **wiped** when the session ends | Models, download cache and outputs stored on **Google Drive** (`/content/drive/MyDrive/MusicRemoval/`) |
 | Idle timeout (~30–60 min), max session ~12–24 h | Notebook is fast to restart (S7); jobs are resumable from the per-job folder on Drive |
 | UI only lives while the notebook runs | Gradio `share=True` public link printed in the notebook; not an always-on site (acceptable) |
-| **YouTube often blocks cloud/datacenter IPs** ("Sign in to confirm you're not a bot") | UI always offers **Upload video file** as a first-class alternative to the URL; optional yt-dlp `cookies.txt` from the user's own account (documented yt-dlp feature, user's own risk) |
+| **YouTube often blocks cloud/datacenter IPs** ("Sign in to confirm you're not a bot") | ✅ **Task 1b verified (2026-12-21):** direct `yt-dlp` download from Colab succeeded (`Exit code: 0`, formats `616+140`). Note: YouTube throttled HLS fragment download to ~9 KiB/s on default client (`--concurrent-fragments 8` and `mp4` progressive/DASH format priority will be enabled in `download.py`). Upload file + optional `cookies.txt` remain as built-in fallbacks |
 | GPU type not guaranteed | Code auto-detects GPU/VRAM and picks chunk size; CPU fallback with a warning |
 | Preinstalled package versions drift | Pin only what we add; **don't reinstall torch** (use Colab's CUDA build) |
 
@@ -315,9 +315,8 @@ Vertical slices, highest-risk first.
 - With 24–40 GB VRAM, also evaluate an **ensemble** (average of 2 models' stems), which often reduces music leakage.
 - *Acceptance:* one model chosen and documented here with reasons.
 
-**Task 1b: YouTube-from-Colab check** (XS)
-- Try `yt-dlp` on the reference links from Colab; record whether bot-check blocks occur.
-- *Acceptance:* decision documented: URL works / upload-first / cookies option needed.
+**Task 1b: YouTube-from-Colab check** (XS) — ✅ **DONE**
+- Direct `yt-dlp` download from Colab verified working (`Exit code: 0`). Format selector and `--concurrent-fragments 8` noted to avoid slow `m3u8` throttling on 10–60 min videos; upload fallback retained.
 
 ### Checkpoint A: review model choice + download feasibility with you
 

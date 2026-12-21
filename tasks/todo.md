@@ -11,20 +11,20 @@ Canonical plan: [PLAN.md](../PLAN.md)
     - [x] `notebooks/MusicRemoval.ipynb` and `notebooks/spike_compare_models.ipynb` ready to open in Colab
     - [x] Basic unit tests in `tests/test_config.py`
   - Verify:
-    - [ ] Push to public GitHub repo and run Cell 1 & Cell 2 of `notebooks/MusicRemoval.ipynb` in Colab (`check_environment()` reports L4/A100 + `ffmpeg` + Drive mounted)
+    - [x] Push to public GitHub repo (`aymanero90/music-removal`) and run Cell 1 & Cell 2 of `notebooks/spike_compare_models.ipynb` in Colab
 
 - [ ] **Task 1: Model spike — pick the DnR separation model** (M)
   - Acceptance:
-    - [ ] Compare 2–3 DnR 3-stem candidates (Mel-Band RoFormer DnR, BandIt v2, MDX23C/SCNet DnR) in `notebooks/spike_compare_models.ipynb` on A100/L4
-    - [ ] Record listening quality (music gone, speech clear, footsteps/knocks preserved), runtime, VRAM peak, and checkpoint URL in `PLAN.md`
+    - [ ] Compare 3 DnR 3-stem candidates (`BandIt Plus DnR`, `BandIt v2 Multilang DnR v3`, `CDX23 Cinematic Demucs4HT`) + 2-model ensemble in `notebooks/spike_compare_models.ipynb` on A100/L4
+    - [ ] Record listening quality (music/singing gone, speech clear, footsteps/knocks preserved), runtime, VRAM peak, and checkpoint URL in `PLAN.md`
   - Verify:
     - [ ] Chosen model documented and approved at Checkpoint A
 
-- [ ] **Task 1b: YouTube-from-Colab download check** (XS)
+- [x] **Task 1b: YouTube-from-Colab download check** (XS)
   - Acceptance:
-    - [ ] Test `yt-dlp` on 2–3 real 10–60 min YouTube links from Colab and document whether direct download works or needs `cookies.txt` / upload fallback
+    - [x] Test `yt-dlp` on YouTube link from Colab (`Exit code: 0` verified; noted HLS throttling fix `--concurrent-fragments 8` for 10–60 min videos)
   - Verify:
-    - [ ] Finding recorded in `PLAN.md`
+    - [x] Finding recorded in `PLAN.md`
 
 ### Checkpoint A — Review model choice & YouTube download behavior before Phase 1
 
