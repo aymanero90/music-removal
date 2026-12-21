@@ -1,0 +1,44 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Packaging / environments
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+ENV/
+
+# Project runtime directories (models, downloads, work, outputs)
+models/
+cache/
+work/
+outputs/
+*.mp4
+*.mkv
+*.webm
+*.wav
+*.flac
+*.mp3
+*.ckpt
+*.pth
+*.pt
+*.onnx
+*.safetensors
+
+# Credentials / cookies (NEVER commit)
+cookies.txt
+*cookies*.txt
+.env
+.env.*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
