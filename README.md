@@ -6,10 +6,10 @@ Designed to run on **Google Colab** (`L4` or `A100` GPU) with persistent model c
 
 ## Open in Google Colab
 
-After pushing this repository to GitHub (`https://github.com/<YOUR_GITHUB_USERNAME>/MusicRemoval`), you can open either notebook directly in Colab:
+Click a link below to open directly in Google Colab:
 
-- **Main App Launcher:** `https://colab.research.google.com/github/<YOUR_GITHUB_USERNAME>/MusicRemoval/blob/main/notebooks/MusicRemoval.ipynb`
-- **Task 1 Model Spike & YouTube Check:** `https://colab.research.google.com/github/<YOUR_GITHUB_USERNAME>/MusicRemoval/blob/main/notebooks/spike_compare_models.ipynb`
+- **Main App Launcher:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aymanero90/music-removal/blob/main/notebooks/MusicRemoval.ipynb)
+- **Task 1 Model Spike & YouTube Check:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aymanero90/music-removal/blob/main/notebooks/spike_compare_models.ipynb)
 
 ## How It Works
 

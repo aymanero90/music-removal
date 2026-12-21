@@ -162,7 +162,7 @@ Per-job folder: `MyDrive/MusicRemoval/work/<job_id>/` (input, stems, output) so 
 |---------|--------|
 | Code hosting | This repo on **GitHub** (notebook clones / pip-installs it) |
 | Runtime | Google Colab, GPU = **L4** default, A100 for spike / long videos, T4 fallback |
-| Packaging | `pyproject.toml`; notebook runs `pip install -q git+https://github.com/<you>/MusicRemoval` (or `pip install -e` from a clone) |
+| Packaging | `pyproject.toml`; notebook runs `pip install -q git+https://github.com/aymanero90/music-removal.git` |
 | Persistent storage | Google Drive mount |
 | Download | `yt-dlp` |
 | Media I/O | `ffmpeg` / `ffprobe` |
@@ -286,7 +286,7 @@ class Separator(Protocol):
 In Colab (notebook cells):
 ```python
 from google.colab import drive; drive.mount('/content/drive')
-!pip install -q git+https://github.com/<you>/MusicRemoval
+!pip install -q git+https://github.com/aymanero90/music-removal.git
 !python -m musicremoval.models --download            # once; cached on Drive
 from musicremoval.ui import launch; launch(share=True)
 # CLI alternative:
