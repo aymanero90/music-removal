@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import sys
 
 from musicremoval.config import format_environment_report
+from musicremoval.media import format_duration
+from musicremoval.pipeline import JobConfig, process_video
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="musicremoval",
-        description="Remove background music and singing from videos while keeping speech and sound effects.",
+        description=(
+            "Remove background music and singing from YouTube or local videos "
+            "while keeping speech and sound effects (BandIt v2, DnR v3)."
+        ),
     )
     parser.add_argument(
         "--check-env",
@@ -21,12 +27,37 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "source",
         nargs="?",
-        help="YouTube URL or path to an input video file (implemented in Phase 1 / Task 4).",
+        help="YouTube URL or path to an input video file.",
     )
     parser.add_argument(
         "-o",
         "--output",
-        help="Destination MP4 file path.",
+        type=Path,
+        default=None,
+        help="Destination MP4 file path (defaults to Drive MusicRemoval/outputs/).",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("additive", "subtractive"),
+        default="additive",
+        help="additive = speech + effects (cleanest, default); subtractive = mix - music.",
+    )
+    parser.add_argument(
+        "--cookies",
+        type=Path,
+        default=None,
+        help="Optional Netscape cookies.txt for age-restricted or bot-checked YouTube videos.",
+    )
+    parser.add_argument(
+        "--max-height",
+        type=int,
+        default=1080,
+        help="Maximum YouTube video height to download (default: 1080).",
+    )
+    parser.add_argument(
+        "--keep-work",
+        action="store_true",
+        help="Keep intermediate WAV blocks in the work folder after completion.",
     )
     return parser
 
@@ -38,14 +69,32 @@ def main(argv: list[str] | None = None) -> int:
     if args.check_env or args.source is None:
         print(format_environment_report())
         if args.source is None and not args.check_env:
-            print("\n(Task 0 skeleton active — run `notebooks/spike_compare_models.ipynb` on Colab next for Task 1.)")
+            print("\nUsage: python -m musicremoval <youtube_url_or_video_path> [-o output.mp4]")
         return 0
 
+    try:
+        result = process_video(
+            JobConfig(
+                source=args.source,
+                output_path=args.output,
+                mode=args.mode,
+                max_height=args.max_height,
+                cookies_path=args.cookies,
+                keep_work=args.keep_work,
+            ),
+            on_progress=lambda frac, msg: print(f"[{frac * 100:5.1f}%] {msg}"),
+        )
+    except Exception as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
     print(
-        "Pipeline execution will be enabled in Phase 1 after selecting the DnR model in Task 1.",
-        file=sys.stderr,
+        f"\nSaved MP4: {result.output_mp4}\n"
+        f"Duration : {format_duration(result.duration_seconds)} | "
+        f"Blocks: {result.total_blocks} (resumed {result.resumed_blocks}) | "
+        f"Elapsed: {format_duration(result.elapsed_seconds)}"
     )
-    return 1
+    return 0
 
 
 if __name__ == "__main__":

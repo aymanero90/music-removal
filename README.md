@@ -1,31 +1,50 @@
 # 🎬 MusicRemoval
 
-Remove **background music and singing** from YouTube or uploaded videos (10 minutes to 1+ hour, up to 1080p) while preserving **speech** and **sound effects / motion sounds** (footsteps, knocking, doors, ambience).
+Remove **background music and singing** from YouTube or uploaded videos (**10 minutes to 1+ hour, up to 1080p**) while preserving **speech** and **sound effects / motion sounds** (footsteps, knocking, doors, ambience).
 
-Designed to run on **Google Colab** (`L4` or `A100` GPU) with persistent model caching and MP4 output on **Google Drive**.
+Powered by **BandIt v2 (Multilingual DnR v3, 48 kHz)** running on **Google Colab** (`L4` or `A100` GPU), with persistent model caching and MP4 outputs saved to **Google Drive**.
 
 ## Open in Google Colab
 
-Click a link below to open directly in Google Colab:
+- **Main App (3 cells → simple web UI):** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aymanero90/music-removal/blob/main/notebooks/MusicRemoval.ipynb)
+- **Model Comparison Spike (archived reference):** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aymanero90/music-removal/blob/main/notebooks/spike_compare_models.ipynb)
 
-- **Main App Launcher:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aymanero90/music-removal/blob/main/notebooks/MusicRemoval.ipynb)
-- **Task 1 Model Spike & YouTube Check:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aymanero90/music-removal/blob/main/notebooks/spike_compare_models.ipynb)
+### Quick Start
+1. Open the **Main App** link above in Google Colab.
+2. Select **`Runtime → Change runtime type → L4 GPU`** (or `A100 GPU` for 45–60 min videos).
+3. Click **`Runtime → Run all`**.
+4. Open the printed **`https://xxxx.gradio.live`** link, paste a YouTube URL (or upload a video), and click **Remove music**.
+5. Preview and download your MP4 (it is also automatically saved to `MyDrive/MusicRemoval/outputs/`).
 
 ## How It Works
 
-Unlike standard song vocal-removers (which discard sound effects along with instruments), **MusicRemoval** uses **Cinematic Audio Source Separation (Divide & Remaster / DnR 3-stem)** to split audio into:
+Unlike song vocal-removers (which discard sound effects along with music), **MusicRemoval** uses **Cinematic Audio Source Separation (BandIt v2, DnR v3)** to split 48 kHz stereo audio into:
 
 1. **Speech / Dialogue** — kept
 2. **Sound Effects / Foley** — kept
-3. **Music (including singing/songs)** — removed
+3. **Music (including singing & songs)** — removed
 
-The remixed `speech + effects` track is muxed back onto the original video stream (`ffmpeg -c:v copy`) so video quality is untouched and audio stays in sync even on 1-hour videos.
+Long videos (10–60+ min) are processed in **streamed disk-backed macro-blocks** with raised-cosine crossfading, so RAM stays low and interrupted Colab runs **resume from the last completed block**. The original video stream is copied untouched (`ffmpeg -c:v copy`) for zero quality loss and tight audio/video sync.
+
+## CLI Usage (in a Colab cell or local machine)
+
+```bash
+python -m musicremoval "https://www.youtube.com/watch?v=..."
+python -m musicremoval "/path/to/video.mp4" -o out.mp4 --mode additive
+python -m musicremoval --check-env
+```
+
+## Tests
+
+```bash
+pytest
+```
 
 ## Repository Layout
 
-- [PLAN.md](PLAN.md) — Architecture analysis and specification
-- [tasks/todo.md](tasks/todo.md) — Step-by-step task tracker
+- [PLAN.md](PLAN.md) — Analysis, model selection decision, and specification
+- [tasks/todo.md](tasks/todo.md) — Task checklist
 - `notebooks/MusicRemoval.ipynb` — 3-cell Colab launcher
-- `notebooks/spike_compare_models.ipynb` — Phase 0 model comparison & YouTube download test
-- `src/musicremoval/` — Core Python package
-- `tests/` — Pytest test suite
+- `notebooks/spike_compare_models.ipynb` — Phase 0 model comparison spike (`bandit_v2` selected)
+- `src/musicremoval/` — Core package (`download.py`, `media.py`, `models.py`, `separation/`, `remix.py`, `pipeline.py`, `ui.py`, `__main__.py`)
+- `tests/` — Unit and end-to-end tests

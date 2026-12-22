@@ -1,8 +1,8 @@
 # MusicRemoval — Analysis & Implementation Plan (Google Colab edition)
 
-> Status: **APPROVED v2.2 — in implementation (Task 0).**
-> Date: 2026-12-21
-> Change from v1: target runtime moved from the local laptop (4 GB GPU) to **Google Colab (Pro / Google AI Pro benefits)** with **L4 & A100** GPUs, public GitHub repo, 10–60 min videos (streamed chunking prioritized early), singing removed with music, MP4-only output.
+> Status: **APPROVED v2.3 — Checkpoint A passed (`bandit_v2` selected). Implementing Phase 1 & Phase 2.**
+> Date: 2026-12-22
+> Model decision: **`bandit_v2` (BandIt v2 Multilingual, DnR v3, 48 kHz)** chosen after Task 1 listening test.
 
 ---
 
@@ -94,7 +94,11 @@ output audio = speech + effects   (optionally: mixture − music)
 | *Fallback:* `python-audio-separator` | Easiest pip install | Simple API | Only useful if a DnR model is in its registry |
 
 > [!IMPORTANT]
-> Checkpoint availability, licenses and download URLs are verified in **Task 1 (spike)**. The model sits behind a `Separator` interface so it can be swapped without touching the rest of the app.
+> **✅ Checkpoint A Decision (2026-12-22):** **`bandit_v2` (BandIt v2 Multilingual, DnR v3, 48 kHz)** was selected as the winning model based on listening comparison on Colab. It cleanly isolated music & singing while keeping speech and sound effects/Foley.
+> - **Weights:** Zenodo record `12701995` (`checkpoint-multi.ckpt`, CC BY-SA 4.0) → clean `state_dict` extracted (strips `model.`/`net.` prefixes and training-only `loss_handler.*` keys).
+> - **Config:** `ZFTurbo/Music-Source-Separation-Training` `configs/config_dnr_bandit_v2_mus64.yaml` (Apache-2.0 / MIT).
+> - **Runner:** wrapped behind the `Separator` interface using MSST's `bandit_v2` model definition + streamed disk-backed overlap-add chunking (48 kHz stereo).
+> - Other tested candidate: `cdx23_demucs` succeeded in 4.4s / 60s clip (~2.2 min / 30 min) but was less clean than `bandit_v2`. `bandit_plus` required `asteroid`.
 
 ### 3.3 Reconstruction strategy
 
@@ -116,7 +120,7 @@ Default = **additive**, plus an optional **residual music suppression** pass (Wi
 
 ### 3.5 Processing details
 
-- **Sample rate:** 44.1 kHz stereo float WAV (resample if the model differs).
+- **Sample rate:** **48 kHz** stereo float WAV (native rate of `bandit_v2`, avoiding unnecessary resampling).
 - **Streamed chunking (for 10–60 min videos):** a 60-minute stereo float32 WAV is ~1.27 GB per stem (~5 GB across mixture + 3 stems in RAM). To keep RAM low and support up to 1-hour videos cleanly on Colab, audio is read and written in **streamed disk-backed macro-blocks** (e.g. 5-minute blocks) with overlap-add inference windows inside each block.
 - **Precision:** fp16 autocast on T4 (no bf16 on T4); bf16 allowed on L4/A100.
 - **Loudness:** peak-safe gain / optional EBU R128 `loudnorm`.
