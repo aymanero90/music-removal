@@ -22,12 +22,6 @@ Each model has its own ready-to-run 3-cell Colab notebook (all share the same Go
 4. Open the printed **`https://xxxx.gradio.live`** link, paste a YouTube URL (or upload a video), and click **Remove music**.
 5. Preview and download your MP4 (it is also automatically saved to `MyDrive/MusicRemoval/outputs/`).
 
-### Optional: Fixed URL with ngrok (Free Static Domain)
-1. Create a free account at https://dashboard.ngrok.com/signup and copy your authtoken from **Your Authtoken**.
-2. Go to **Cloud Edge → Domains** and claim your free static domain (e.g. `something-like-this.ngrok-free.app`).
-3. In Google Colab, click the **🔑 Secrets** icon in the left sidebar, add a secret named **`NGROK_AUTHTOKEN`**, paste your token, and turn **Notebook access** ON.
-4. In Cell 3 of any notebook, check **`USE_NGROK`**, paste your static domain into **`NGROK_DOMAIN`**, and run Cell 3.
-
 ## How It Works
 
 Unlike song vocal-removers (which discard sound effects along with music), **MusicRemoval** uses **Cinematic Audio Source Separation (BandIt v2, DnR v3)** to split 48 kHz stereo audio into:

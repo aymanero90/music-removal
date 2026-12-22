@@ -116,65 +116,18 @@ def build_app(model: str = "bandit_v2"):
     return demo
 
 
-def _normalize_domain(raw: str) -> str:
-    clean = raw.strip()
-    for prefix in ("https://", "http://"):
-        if clean.lower().startswith(prefix):
-            clean = clean[len(prefix) :]
-    return clean.strip("/ ")
-
-
-def _open_ngrok_tunnel(port: int, authtoken: str, domain: str | None) -> str:
-    """Open an ngrok HTTPS tunnel to `127.0.0.1:<port>` without logging the token."""
-    try:
-        from pyngrok import ngrok  # type: ignore
-    except ImportError as exc:
-        raise RuntimeError("`pyngrok` is not installed. Run `pip install pyngrok`.") from exc
-
-    ngrok.kill()
-    ngrok.set_auth_token(authtoken.strip())
-    if domain:
-        clean_domain = _normalize_domain(domain)
-        tunnel = ngrok.connect(addr=str(port), url=f"https://{clean_domain}")
-    else:
-        tunnel = ngrok.connect(addr=str(port))
-    return str(tunnel.public_url)
-
-
 def launch(
     share: bool = True,
     model: str = "bandit_v2",
     server_name: str = "0.0.0.0",
     server_port: int | None = None,
-    ngrok_domain: str | None = None,
-    ngrok_authtoken: str | None = None,
-    auth: tuple[str, str] | None = None,
 ) -> None:
-    """Launch the Gradio app (queue enabled so progress bar updates live).
-
-    If `ngrok_authtoken` is provided, opens an ngrok tunnel (optionally bound to
-    your reserved static `ngrok_domain`) and disables Gradio's random share link.
-    """
+    """Launch the Gradio app (queue enabled so progress bar updates live)."""
     demo = build_app(model=model)
     demo.queue()
-
-    if ngrok_authtoken:
-        port = server_port or 7860
-        public_url = _open_ngrok_tunnel(port=port, authtoken=ngrok_authtoken, domain=ngrok_domain)
-        print(f"\n🔗 Open Music Remover UI: {public_url}\n")
-        demo.launch(
-            share=False,
-            server_name="127.0.0.1",
-            server_port=port,
-            auth=auth,
-            show_error=True,
-        )
-        return
-
     demo.launch(
         share=share,
         server_name=server_name,
         server_port=server_port,
-        auth=auth,
         show_error=True,
     )
