@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "musicremoval"
-version = "0.2.0"
-description = "Remove background music and singing from YouTube or uploaded videos while keeping speech and Foley/motion sound effects using BandIt v2 (Colab GPU ready)."
+version = "0.3.0"
+description = "Remove background music and singing from YouTube or uploaded videos while keeping speech and Foley/motion sound effects (BandIt v2, BandIt Plus, CDX'23 Demucs4HT)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -37,6 +37,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+bandit-plus = [
+    "asteroid>=0.7",
+    "pyloudnorm>=0.1.1",
+    "fire>=0.5",
+]
+cdx23 = [
+    "demucs-infer>=0.1",
+]
 local = [
     "torch>=2.2",
     "torchaudio>=2.2",

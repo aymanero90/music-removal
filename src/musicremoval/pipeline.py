@@ -22,9 +22,9 @@ from musicremoval.media import extract_audio_wav, format_duration, mux_video_wit
 from musicremoval.remix import RemixMode, remix_stems
 from musicremoval.separation import ProgressCallback, Separator
 from musicremoval.separation.chunking import extract_core_with_crossfade, plan_macro_blocks
+from musicremoval.separation.registry import create_separator, get_model_spec
 
 
-SAMPLE_RATE = 48000
 CHANNELS = 2
 DEFAULT_OVERLAP_SECONDS = 4.0
 SeparatorFactory = Callable[[ProgressCallback | None], Separator]
@@ -36,6 +36,7 @@ class JobConfig:
 
     source: str
     output_path: Path | None = None
+    model: str = "bandit_v2"
     mode: RemixMode = "additive"
     max_height: int = 1080
     cookies_path: Path | None = None
@@ -63,15 +64,9 @@ def _emit(cb: ProgressCallback | None, frac: float, message: str) -> None:
         cb(max(0.0, min(1.0, float(frac))), message)
 
 
-def _make_job_id(source_key: str, mode: RemixMode) -> str:
+def _make_job_id(source_key: str, model_id: str, mode: RemixMode) -> str:
     digest = hashlib.sha1(source_key.encode("utf-8")).hexdigest()[:12]
-    return f"{digest}_{mode}"
-
-
-def _default_separator_factory(on_progress: ProgressCallback | None = None) -> Separator:
-    from musicremoval.separation.bandit_v2 import BanditV2Separator
-
-    return BanditV2Separator(on_progress=on_progress)
+    return f"{digest}_{model_id}_{mode}"
 
 
 def _block_is_complete(block_wav: Path, tail_npy: Path | None, expected_frames: int) -> bool:
@@ -122,8 +117,10 @@ def process_video(
     on_progress: ProgressCallback | None = None,
     separator_factory: SeparatorFactory | None = None,
 ) -> JobResult:
-    """Run the full download -> extract -> streamed BandIt v2 separation -> mux pipeline."""
+    """Run the full download -> extract -> streamed separation -> mux pipeline."""
     t_start = time.perf_counter()
+    spec = get_model_spec(config.model)
+    sample_rate = spec.sample_rate
     paths = (config.paths or resolve_paths()).ensure_dirs()
     runtime = detect_runtime()
     macro_minutes = (
@@ -159,25 +156,25 @@ def process_video(
     if not media_info.has_audio:
         raise ValueError(f"Input file has no audio stream: {video_path}")
 
-    job_id = _make_job_id(source_key, config.mode)
+    job_id = _make_job_id(source_key, spec.id, config.mode)
     job_dir = paths.work / job_id
     blocks_dir = job_dir / "blocks"
     blocks_dir.mkdir(parents=True, exist_ok=True)
 
-    # 2. Extract 48 kHz stereo float WAV (BandIt v2 native rate).
-    input_wav = job_dir / "input_48k.wav"
+    # 2. Extract stereo float WAV at the selected model's native sample rate.
+    input_wav = job_dir / f"input_{sample_rate}.wav"
     if not input_wav.exists() or input_wav.stat().st_size < 1024:
         _emit(
             on_progress,
             0.20,
-            f"Extracting 48 kHz audio ({format_duration(media_info.duration_seconds)})…",
+            f"Extracting {sample_rate / 1000:.1f} kHz audio ({format_duration(media_info.duration_seconds)})…",
         )
-        extract_audio_wav(video_path, input_wav, sample_rate=SAMPLE_RATE, channels=CHANNELS)
+        extract_audio_wav(video_path, input_wav, sample_rate=sample_rate, channels=CHANNELS)
 
     wav_info = sf.info(str(input_wav))
     total_samples = wav_info.frames
-    block_samples = max(SAMPLE_RATE * 5, int(macro_minutes * 60 * SAMPLE_RATE))
-    overlap_samples = max(0, int(config.overlap_seconds * SAMPLE_RATE))
+    block_samples = max(sample_rate * 5, int(macro_minutes * 60 * sample_rate))
+    overlap_samples = max(0, int(config.overlap_seconds * sample_rate))
     blocks = plan_macro_blocks(total_samples, block_samples=block_samples, overlap_samples=overlap_samples)
 
     # 3. Streamed separation across disk-backed macro-blocks (resumable on Drive).
@@ -185,7 +182,7 @@ def process_video(
     resumed_blocks = 0
     prev_tail: np.ndarray | None = None
     separator: Separator | None = None
-    factory = separator_factory or _default_separator_factory
+    factory: SeparatorFactory = separator_factory or (lambda cb: create_separator(spec.id, on_progress=cb))
 
     try:
         with sf.SoundFile(str(input_wav), mode="r") as reader:
@@ -202,7 +199,7 @@ def process_video(
                     continue
 
                 if separator is None:
-                    _emit(on_progress, 0.23, "Loading BandIt v2 model…")
+                    _emit(on_progress, 0.23, f"Loading {spec.label}…")
                     separator = factory(lambda f, m: _emit(on_progress, 0.23 + 0.04 * f, m))
 
                 base_frac = 0.27 + 0.63 * (block.index / len(blocks))
@@ -210,7 +207,7 @@ def process_video(
                     on_progress,
                     base_frac,
                     f"Removing music (block {block.index + 1}/{len(blocks)}, "
-                    f"{format_duration(block.core_start / SAMPLE_RATE)}–{format_duration(block.core_end / SAMPLE_RATE)})…",
+                    f"{format_duration(block.core_start / sample_rate)}–{format_duration(block.core_end / sample_rate)})…",
                 )
 
                 reader.seek(block.read_start)
@@ -227,7 +224,7 @@ def process_video(
                     prev_overlap_tail=prev_tail,
                 )
 
-                _write_wav_atomic(block_wav, core_out, SAMPLE_RATE)
+                _write_wav_atomic(block_wav, core_out, sample_rate)
                 if tail_npy is not None and next_tail is not None:
                     tmp_tail = tail_npy.with_suffix(".npy.part")
                     with open(tmp_tail, "wb") as tf:
@@ -241,18 +238,19 @@ def process_video(
         if separator is not None and hasattr(separator, "close"):
             separator.close()  # type: ignore[attr-defined]
 
-    # 4. Stream-concatenate finished blocks into final 48 kHz audio WAV.
+    # 4. Stream-concatenate finished blocks into final audio WAV.
     _emit(on_progress, 0.92, "Joining processed audio blocks…")
-    output_wav = job_dir / "output_48k.wav"
-    written_frames = _concat_wav_blocks(block_paths, output_wav, SAMPLE_RATE, CHANNELS)
+    output_wav = job_dir / f"output_{sample_rate}.wav"
+    written_frames = _concat_wav_blocks(block_paths, output_wav, sample_rate, CHANNELS)
     if written_frames != total_samples:
         raise RuntimeError(f"Audio length mismatch: expected {total_samples} frames, got {written_frames}")
 
     # 5. Mux back onto original video stream without re-encoding video.
+    suffix = "" if spec.id == "bandit_v2" else f"_{spec.id}"
     output_mp4 = (
         Path(config.output_path).expanduser().resolve()
         if config.output_path is not None
-        else paths.outputs / f"{sanitize_filename(title)}_no_music.mp4"
+        else paths.outputs / f"{sanitize_filename(title)}_no_music{suffix}.mp4"
     )
     _emit(on_progress, 0.96, "Rebuilding MP4 (keeping original video quality)…")
     mux_video_with_audio(video_path, output_wav, output_mp4, require_video=True)

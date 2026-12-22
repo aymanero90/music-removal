@@ -37,6 +37,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Destination MP4 file path (defaults to Drive MusicRemoval/outputs/).",
     )
     parser.add_argument(
+        "--model",
+        choices=("bandit_v2", "bandit_plus", "cdx23_demucs"),
+        default="bandit_v2",
+        help="Separation model to use (default: bandit_v2).",
+    )
+    parser.add_argument(
         "--mode",
         choices=("additive", "subtractive"),
         default="additive",
@@ -77,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
             JobConfig(
                 source=args.source,
                 output_path=args.output,
+                model=args.model,
                 mode=args.mode,
                 max_height=args.max_height,
                 cookies_path=args.cookies,

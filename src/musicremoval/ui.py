@@ -7,61 +7,67 @@ from pathlib import Path
 from musicremoval.config import resolve_paths
 from musicremoval.media import format_duration
 from musicremoval.pipeline import JobConfig, process_video
+from musicremoval.separation.registry import get_model_spec
 
 
-def _run_job(
-    youtube_url: str,
-    uploaded_video: str | None,
-    mode: str,
-    max_height: int,
-    cookies_file: str | None,
-    progress=None,
-):
-    """Gradio callback wrapping `process_video` with friendly status messages."""
-    import gradio as gr  # type: ignore
+def _make_job_runner(model_id: str):
+    def _run_job(
+        youtube_url: str,
+        uploaded_video: str | None,
+        mode: str,
+        max_height: int,
+        cookies_file: str | None,
+        progress=None,
+    ):
+        """Gradio callback wrapping `process_video` with friendly status messages."""
+        import gradio as gr  # type: ignore
 
-    url = (youtube_url or "").strip()
-    source = url or (uploaded_video or "")
-    if not source:
-        raise gr.Error("Paste a YouTube URL or upload a video file first.")
+        url = (youtube_url or "").strip()
+        source = url or (uploaded_video or "")
+        if not source:
+            raise gr.Error("Paste a YouTube URL or upload a video file first.")
 
-    def on_progress(frac: float, message: str) -> None:
-        if progress is not None:
-            progress(frac, desc=message)
+        def on_progress(frac: float, message: str) -> None:
+            if progress is not None:
+                progress(frac, desc=message)
 
-    try:
-        result = process_video(
-            JobConfig(
-                source=source,
-                mode=mode,  # type: ignore[arg-type]
-                max_height=int(max_height),
-                cookies_path=Path(cookies_file) if cookies_file else None,
-            ),
-            on_progress=on_progress,
+        try:
+            result = process_video(
+                JobConfig(
+                    source=source,
+                    model=model_id,
+                    mode=mode,  # type: ignore[arg-type]
+                    max_height=int(max_height),
+                    cookies_path=Path(cookies_file) if cookies_file else None,
+                ),
+                on_progress=on_progress,
+            )
+        except Exception as exc:
+            raise gr.Error(str(exc)) from exc
+
+        mp4_str = str(result.output_mp4)
+        paths = resolve_paths()
+        saved_note = f"Also saved to Google Drive: {mp4_str}" if paths.on_drive else f"Saved to: {mp4_str}"
+        summary = (
+            f"Done in {format_duration(result.elapsed_seconds)} • "
+            f"Video duration: {format_duration(result.duration_seconds)} • "
+            f"{saved_note}"
         )
-    except Exception as exc:
-        raise gr.Error(str(exc)) from exc
+        return summary, mp4_str, mp4_str
 
-    mp4_str = str(result.output_mp4)
-    paths = resolve_paths()
-    saved_note = f"Also saved to Google Drive: {mp4_str}" if paths.on_drive else f"Saved to: {mp4_str}"
-    summary = (
-        f"Done in {format_duration(result.elapsed_seconds)} • "
-        f"Video duration: {format_duration(result.duration_seconds)} • "
-        f"{saved_note}"
-    )
-    return summary, mp4_str, mp4_str
+    return _run_job
 
 
-def build_app():
-    """Construct the single-page Gradio Blocks app."""
+def build_app(model: str = "bandit_v2"):
+    """Construct the single-page Gradio Blocks app for the chosen separation model."""
     import gradio as gr  # type: ignore
 
-    with gr.Blocks(title="Music Remover") as demo:
+    spec = get_model_spec(model)
+    with gr.Blocks(title=f"Music Remover — {spec.label}") as demo:
         gr.Markdown(
-            "# 🎬 Music Remover\n"
-            "Removes background music and singing while keeping **speech** and **sound effects** "
-            "(BandIt v2, 48 kHz). Outputs the original video quality as MP4."
+            f"# 🎬 Music Remover — {spec.label}\n"
+            "Removes background music and singing while keeping **speech** and **sound effects**. "
+            "Outputs the original video quality as MP4."
         )
 
         youtube_url = gr.Textbox(
@@ -102,7 +108,7 @@ def build_app():
             )
 
         run_btn.click(
-            fn=_run_job,
+            fn=_make_job_runner(spec.id),
             inputs=[youtube_url, uploaded_video, mode, max_height, cookies_file],
             outputs=[status, preview, download],
         )
@@ -110,9 +116,14 @@ def build_app():
     return demo
 
 
-def launch(share: bool = True, server_name: str = "0.0.0.0", server_port: int | None = None) -> None:
-    """Launch the Gradio app (enabled queue so progress bar updates live)."""
-    demo = build_app()
+def launch(
+    share: bool = True,
+    model: str = "bandit_v2",
+    server_name: str = "0.0.0.0",
+    server_port: int | None = None,
+) -> None:
+    """Launch the Gradio app (queue enabled so progress bar updates live)."""
+    demo = build_app(model=model)
     demo.queue()
     demo.launch(
         share=share,
