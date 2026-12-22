@@ -45,6 +45,9 @@ bandit-plus = [
 cdx23 = [
     "demucs-infer>=0.1",
 ]
+ngrok = [
+    "pyngrok>=7.0",
+]
 local = [
     "torch>=2.2",
     "torchaudio>=2.2",
