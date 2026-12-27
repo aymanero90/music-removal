@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import os
 import re
+import shutil
 from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
@@ -34,14 +36,33 @@ _YT_HOSTS = {
     "www.youtu.be",
 }
 
-# Prefer H.264/avc1 MP4 so `-c:v copy` muxing is universally playable in browsers and Colab.
+# Prefer H.264/avc1 MP4 so `-c:v copy` muxing is universally playable in browsers and Colab,
+# while falling back broadly so cookies.txt / SABR responses don't fail format matching.
 DEFAULT_FORMAT_SELECTOR = (
     "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[ext=m4a]/"
     "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/"
     "best[ext=mp4][height<=1080]/"
-    "bestvideo[height<=1080]+bestaudio/"
-    "best"
+    "bv*[height<=1080]+ba/"
+    "bv*+ba/"
+    "b"
 )
+
+
+def _detect_js_runtimes() -> dict[str, dict[str, str]]:
+    """Detect available JS runtimes for yt-dlp's YouTube challenge solver."""
+    runtimes: dict[str, dict[str, str]] = {}
+    deno_path = shutil.which("deno")
+    if not deno_path:
+        colab_deno = Path("/root/.deno/bin/deno")
+        if colab_deno.exists():
+            deno_path = str(colab_deno)
+    if deno_path:
+        runtimes["deno"] = {"path": deno_path}
+
+    node_path = shutil.which("node")
+    if node_path:
+        runtimes["node"] = {"path": node_path}
+    return runtimes
 
 
 def is_youtube_url(text: str) -> bool:
@@ -96,6 +117,13 @@ def _friendly_ytdlp_error(raw_msg: str) -> str:
         return "This YouTube video is private or unavailable."
     if "age" in low and "sign in" in low:
         return "This YouTube video is age-restricted. Please upload the video file or provide cookies.txt under Advanced."
+    if "requested format is not available" in low:
+        return (
+            "YouTube did not return any downloadable video/audio formats for this request "
+            "(common on Colab cloud IPs, even with cookies.txt, or if yt-dlp lacks a JS runtime like Deno/Node). "
+            "Restart Cell 1 to update yt-dlp + Deno, export fresh Netscape cookies from an active YouTube tab, "
+            "or upload the video file directly."
+        )
     return f"YouTube download failed: {raw_msg}"
 
 
@@ -159,6 +187,12 @@ def download_youtube_video(
         elif data.get("status") == "finished":
             on_progress(0.99, "Merging video & audio streams…")
 
+    js_runtimes = _detect_js_runtimes()
+    if "deno" in js_runtimes:
+        deno_bin = str(Path(js_runtimes["deno"]["path"]).parent)
+        if deno_bin not in os.environ.get("PATH", ""):
+            os.environ["PATH"] = f"{deno_bin}{os.pathsep}{os.environ.get('PATH', '')}"
+
     ydl_opts: dict = {
         "format": fmt,
         "merge_output_format": "mp4",
@@ -172,6 +206,8 @@ def download_youtube_video(
         "overwrites": True,
         "progress_hooks": [progress_hook],
     }
+    if js_runtimes:
+        ydl_opts["js_runtimes"] = js_runtimes
     if cookies_path:
         cookie_file = Path(cookies_path)
         if cookie_file.exists():
@@ -181,7 +217,16 @@ def download_youtube_video(
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(clean_url, download=True)
     except Exception as exc:
-        raise DownloadError(_friendly_ytdlp_error(str(exc))) from exc
+        if "requested format is not available" in str(exc).lower():
+            # Fallback once to the broadest selector in case only non-mp4/non-1080p streams were returned.
+            fallback_opts = {**ydl_opts, "format": "bv*+ba/b"}
+            try:
+                with yt_dlp.YoutubeDL(fallback_opts) as ydl:
+                    info = ydl.extract_info(clean_url, download=True)
+            except Exception as retry_exc:
+                raise DownloadError(_friendly_ytdlp_error(str(retry_exc))) from retry_exc
+        else:
+            raise DownloadError(_friendly_ytdlp_error(str(exc))) from exc
 
     resolved_id = str(info.get("id") or video_id or "video")
     title = str(info.get("title") or resolved_id)

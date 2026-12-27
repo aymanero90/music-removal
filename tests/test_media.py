@@ -6,7 +6,12 @@ import subprocess
 
 import pytest
 
-from musicremoval.download import extract_video_id, is_youtube_url, sanitize_filename
+from musicremoval.download import (
+    _friendly_ytdlp_error,
+    extract_video_id,
+    is_youtube_url,
+    sanitize_filename,
+)
 from musicremoval.media import extract_audio_wav, format_duration, mux_video_with_audio, probe_media
 
 
@@ -26,6 +31,11 @@ def test_sanitize_filename() -> None:
     assert sanitize_filename('My Video: "Walk / Talk"?') == "My Video_ _Walk _ Talk"
     assert sanitize_filename("   ") == "video"
     assert len(sanitize_filename("a" * 200, max_length=40)) == 40
+
+
+def test_friendly_ytdlp_error_messages() -> None:
+    assert "bot check" in _friendly_ytdlp_error("Sign in to confirm you're not a bot").lower()
+    assert "deno" in _friendly_ytdlp_error("ERROR: Requested format is not available.").lower()
 
 
 def test_format_duration() -> None:
